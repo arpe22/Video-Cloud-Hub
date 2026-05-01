@@ -1,0 +1,46 @@
+version: "3.8"
+
+services:
+  # Servicio Web / API
+  app:
+    build: ./backend
+    container_name: vch-backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+      - ./frontend:/usr/src/app/frontend
+    environment:
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_PORT=${DB_PORT}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    depends_on:
+      - postgres-db
+      - redis-cache
+
+  # Capa de Persistencia
+  postgres-db:
+    image: postgres:13-alpine
+    container_name: vch-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # Capa de Estado
+  redis-cache:
+    image: redis:alpine
+    container_name: vch-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
