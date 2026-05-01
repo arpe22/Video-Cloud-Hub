@@ -10,3 +10,7 @@ pgdata/
 # Logs y archivos temporales
 npm-debug.log*
 .DS_Store
+dist/
+
+# Archivos de Docker locales
+.dockerignore

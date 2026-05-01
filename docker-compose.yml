@@ -1,16 +1,13 @@
-version: "3.8"
-
 services:
   # Servicio Web / API
   app:
-    build: ./backend
+    image: arpe10/video-cloud-hub:v1
     container_name: vch-backend
     ports:
       - "3000:3000"
     volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
-      - ./frontend:/usr/src/app/frontend
+      # CLAVE: Mapeamos el volumen nombrado a la ruta interna donde Multer guarda los videos
+      - video-uploads:/usr/src/app/uploads
     environment:
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
@@ -23,7 +20,7 @@ services:
       - postgres-db
       - redis-cache
 
-  # Capa de Persistencia
+  # Capa de Persistencia (SQL)
   postgres-db:
     image: postgres:13-alpine
     container_name: vch-postgres
@@ -35,7 +32,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
-  # Capa de Estado
+  # Capa de Estado (NoSQL/Cache)
   redis-cache:
     image: redis:alpine
     container_name: vch-redis
@@ -44,3 +41,5 @@ services:
 
 volumes:
   pgdata:
+  # Definimos el volumen para que Docker lo gestione de forma independiente
+  video-uploads:

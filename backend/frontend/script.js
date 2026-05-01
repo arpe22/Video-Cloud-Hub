@@ -1,21 +1,21 @@
 const API_URL = "http://localhost:3000/api/videos";
-const PLAYLIST_API = "http://localhost:3000/api/playlists"; // Nueva ruta para listas
-const USER_ID = 1; // Usuario estático para fines del examen
+const PLAYLIST_API = "http://localhost:3000/api/playlists";
+const USER_ID = 1;
 let currentVideoId = null;
-let currentPlaylistId = null; // Para saber si estamos viendo una lista específica
+let currentPlaylistId = null;
 let saveInterval = null;
 let editingVideoId = null;
 
 // --- 1. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {
   fetchVideos();
-  fetchPlaylists(); // Cargar listas en el sidebar al iniciar
+  fetchPlaylists();
   setupSearch();
   setupForms();
   setupNavigation();
 });
 
-// --- 2. GESTIÓN DEL CATÁLOGO (CRUD - Read) ---
+// --- 2. GESTIÓN DEL CATÁLOGO (READ) ---
 async function fetchVideos(search = "") {
   try {
     const res = await fetch(`${API_URL}?search=${search}`);
@@ -55,7 +55,6 @@ function renderVideos(videos) {
                     </span>
                     <div class="flex gap-3">
                         <button onclick="promptAddToPlaylist(${v.id})" class="text-blue-400 hover:text-white transition-colors text-[10px] font-bold tracking-tighter">+ LIST</button>
-                        
                         <button onclick="openEditor(${v.id})" class="text-slate-600 hover:text-white transition-colors text-[10px] font-bold tracking-tighter">EDIT</button>
                         <button onclick="deleteVideo(${v.id})" class="text-slate-600 hover:text-red-400 transition-colors text-[10px] font-bold tracking-tighter">DELETE</button>
                     </div>
@@ -73,12 +72,14 @@ function renderVideos(videos) {
     .join("");
 }
 
-// --- 3. REPRODUCTOR Y LÓGICA DE REDIS (Checkpoints) ---
+// --- 3. REPRODUCTOR Y CHECKPOINTS ---
 async function openPlayer(id, url, titulo) {
   currentVideoId = id;
   document.getElementById("playingTitle").innerText = titulo;
   const player = document.getElementById("videoPlayer");
   const playerOverlay = document.getElementById("playerOverlay");
+
+  // Como ahora usamos rutas locales, nos aseguramos que el src sea correcto
   player.src = url;
 
   try {
@@ -135,132 +136,126 @@ async function saveProgress(time) {
   });
 }
 
-// --- 4. METADATA EDITOR (CRUD - Create, Update & Delete) ---
-async function openEditor(id = null) {
-  editingVideoId = id;
-  const form = document.getElementById("editForm");
-  const deleteBtn = document.getElementById("deleteBtn");
-  form.reset();
+// --- 4. MODALES Y FORMULARIOS ---
 
-  if (id) {
-    deleteBtn.classList.remove("hidden");
-    try {
-      const res = await fetch(API_URL);
-      const videos = await res.json();
-      const video = videos.find((v) => v.id === id);
-      if (video) {
-        document.getElementById("editTitulo").value = video.titulo;
-        document.getElementById("editDescripcion").value = video.descripcion;
-        document.getElementById("editCategoria").value = video.categoria;
-        document.getElementById("editUrl").value = video.url_video;
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  } else {
-    deleteBtn.classList.add("hidden");
+// Modal de Carga (Nuevo)
+function openModal() {
+  document.getElementById("uploadForm").reset();
+  document.getElementById("fileNameDisplay").innerText =
+    "Click to browse or drag video here";
+  document.getElementById("uploadModal").classList.remove("hidden");
+}
+
+function closeModal() {
+  document.getElementById("uploadModal").classList.add("hidden");
+}
+
+// Modal de Edición (Metadata)
+async function openEditor(id) {
+  editingVideoId = id;
+  const res = await fetch(API_URL);
+  const videos = await res.json();
+  const video = videos.find((v) => v.id === id);
+
+  if (video) {
+    document.getElementById("editTitulo").value = video.titulo;
+    document.getElementById("editDescripcion").value = video.descripcion;
+    document.getElementById("editCategoria").value = video.categoria;
+    document.getElementById("editUrl").value = video.url_video; // Solo lectura ahora
+    document.getElementById("editorModal").classList.remove("hidden");
   }
-  document.getElementById("editorModal").classList.remove("hidden");
 }
 
 function closeEditor() {
   document.getElementById("editorModal").classList.add("hidden");
-  editingVideoId = null;
 }
 
-async function deleteVideo(id) {
-  if (confirm("¿Estás seguro de que deseas eliminar este activo?")) {
-    try {
-      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
-      closeEditor();
-      fetchVideos();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-}
-
-// --- 5. LÓGICA DE PLAYLISTS (Colecciones) ---
-
-async function fetchPlaylists() {
-  try {
-    const res = await fetch(PLAYLIST_API);
-    const playlists = await res.json();
-    renderPlaylistSidebar(playlists);
-  } catch (err) {
-    console.error("Error al cargar playlists:", err);
-  }
-}
-
-function renderPlaylistSidebar(playlists) {
-  const container = document.getElementById("playlistSidebarList");
-  container.innerHTML = playlists
-    .map(
-      (p) => `
-        <a href="#" onclick="loadPlaylistContent(${p.id}, '${p.nombre}')" 
-           class="nav-item text-xs font-light py-2 px-4 hover:bg-slate-900 rounded-lg flex items-center gap-3 transition-all ${currentPlaylistId === p.id ? "bg-slate-900 text-blue-400" : "text-slate-500"}">
-            <span class="text-blue-500/50">#</span> ${p.nombre}
-        </a>
-    `,
-    )
-    .join("");
-}
-
-async function loadPlaylistContent(id, nombre) {
-  currentPlaylistId = id;
-  document.getElementById("sectionTitle").innerText = nombre;
-  document.getElementById("sectionDesc").innerText =
-    `Viewing archival assets within the "${nombre}" collection.`;
-
-  // Resaltar estado activo en sidebar
-  fetchPlaylists();
-
-  try {
-    const res = await fetch(`${PLAYLIST_API}/${id}`);
-    const videos = await res.json();
-    renderVideos(videos);
-  } catch (err) {
-    console.error("Error al cargar contenido de la playlist:", err);
-  }
-}
-
-function openPlaylistModal() {
-  document.getElementById("playlistModal").classList.remove("hidden");
-}
-
-function closePlaylistModal() {
-  document.getElementById("playlistModal").classList.add("hidden");
-}
-
-// --- 6. CONFIGURACIÓN DE EVENTOS ---
 function setupForms() {
-  // Formulario de Videos
+  // A. Lógica para SUBIR NUEVO VIDEO (Usa FormData)
+  document
+    .getElementById("uploadForm")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData();
+      formData.append("titulo", document.getElementById("uploadTitle").value);
+      formData.append(
+        "categoria",
+        document.getElementById("uploadCategory").value,
+      );
+      formData.append(
+        "descripcion",
+        document.getElementById("uploadDescription").value,
+      );
+      formData.append("video", document.getElementById("videoFile").files[0]);
+
+      const xhr = new XMLHttpRequest();
+      const progressContainer = document.getElementById("progressContainer");
+      const progressBar = document.getElementById("progressBar");
+      const progressPercent = document.getElementById("progressPercent");
+
+      // 1. Mostrar la barra al iniciar
+      progressContainer.classList.remove("hidden");
+
+      // 2. Rastrear el progreso
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          const percentComplete = Math.round(
+            (event.loaded / event.total) * 100,
+          );
+          progressBar.style.width = percentComplete + "%";
+          progressPercent.innerText = percentComplete + "%";
+        }
+      };
+
+      // 3. Manejar la respuesta
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          alert("¡Archivo indexado correctamente!");
+          closeModal();
+          fetchVideos();
+        } else {
+          alert("Error en el servidor: " + xhr.responseText);
+        }
+        progressContainer.classList.add("hidden");
+      };
+
+      xhr.onerror = () => {
+        alert("Error de red o conexión fallida.");
+        progressContainer.classList.add("hidden");
+      };
+
+      // 4. Enviar
+      xhr.open("POST", API_URL);
+      xhr.send(formData);
+    });
+
+  // B. Lógica para EDITAR METADATOS (Sigue siendo JSON)
   document.getElementById("editForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+
+    // Recolectamos todos los campos, incluyendo la URL (aunque sea readonly)
     const data = {
       titulo: document.getElementById("editTitulo").value,
       descripcion: document.getElementById("editDescripcion").value,
       categoria: document.getElementById("editCategoria").value,
-      url_video: document.getElementById("editUrl").value,
+      url_video: document.getElementById("editUrl").value, // ¡Esta es la línea clave!
     };
 
-    const method = editingVideoId ? "PUT" : "POST";
-    const url = editingVideoId ? `${API_URL}/${editingVideoId}` : API_URL;
-
     try {
-      await fetch(url, {
-        method: method,
+      await fetch(`${API_URL}/${editingVideoId}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
       closeEditor();
       fetchVideos();
     } catch (err) {
-      alert("Error al procesar metadatos");
+      alert("Error al actualizar metadatos");
     }
   });
 
-  // Formulario de Playlists
+  // C. Lógica de Playlists
   document
     .getElementById("playlistForm")
     .addEventListener("submit", async (e) => {
@@ -278,9 +273,18 @@ function setupForms() {
         alert("Error al crear la playlist");
       }
     });
+}
 
-  document.getElementById("deleteBtn").onclick = () =>
-    deleteVideo(editingVideoId);
+// --- 5. OTROS EVENTOS ---
+async function deleteVideo(id) {
+  if (confirm("¿Estás seguro de que deseas eliminar este activo?")) {
+    try {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      fetchVideos();
+    } catch (err) {
+      console.error(err);
+    }
+  }
 }
 
 function setupSearch() {
@@ -294,48 +298,69 @@ function setupNavigation() {
     e.preventDefault();
     currentPlaylistId = null;
     document.getElementById("sectionTitle").innerText = "Video Library";
-    document.getElementById("sectionDesc").innerText =
-      "Curate and manage your digital video collections. Access archival footage, current projects, and published works.";
     fetchVideos();
-    fetchPlaylists();
   };
 }
 
-function openModal() {
-  openEditor(null);
+// Reutilizamos tus funciones de Playlists existentes...
+async function fetchPlaylists() {
+  try {
+    const res = await fetch(PLAYLIST_API);
+    const playlists = await res.json();
+    renderPlaylistSidebar(playlists);
+  } catch (err) {
+    console.error("Error al cargar playlists:", err);
+  }
+}
+
+function renderPlaylistSidebar(playlists) {
+  const container = document.getElementById("playlistSidebarList");
+  container.innerHTML = playlists
+    .map(
+      (p) => `
+    <a href="#" onclick="loadPlaylistContent(${p.id}, '${p.nombre}')" 
+       class="nav-item text-xs font-light py-2 px-4 hover:bg-slate-900 rounded-lg flex items-center gap-3 transition-all">
+        <span class="text-blue-500/50">#</span> ${p.nombre}
+    </a>
+  `,
+    )
+    .join("");
+}
+
+async function loadPlaylistContent(id, nombre) {
+  currentPlaylistId = id;
+  document.getElementById("sectionTitle").innerText = nombre;
+  try {
+    const res = await fetch(`${PLAYLIST_API}/${id}`);
+    const videos = await res.json();
+    renderVideos(videos);
+  } catch (err) {
+    console.error("Error al cargar contenido de la playlist:", err);
+  }
+}
+
+function openPlaylistModal() {
+  document.getElementById("playlistModal").classList.remove("hidden");
+}
+function closePlaylistModal() {
+  document.getElementById("playlistModal").classList.add("hidden");
 }
 
 async function promptAddToPlaylist(videoId) {
-  // 1. Obtenemos las playlists actuales para que el usuario elija
   const res = await fetch(PLAYLIST_API);
   const playlists = await res.json();
+  if (playlists.length === 0) return alert("Crea una playlist primero.");
 
-  if (playlists.length === 0) {
-    alert("Primero crea una playlist en el menú lateral.");
-    return;
-  }
-
-  // 2. Creamos una lista simple para el prompt (puedes mejorar esto con un modal luego)
-  const opciones = playlists
-    .map((p, index) => `${index + 1}. ${p.nombre}`)
-    .join("\n");
-  const eleccion = prompt(
-    `Selecciona el número de la playlist para añadir este video:\n\n${opciones}`,
-  );
+  const opciones = playlists.map((p, i) => `${i + 1}. ${p.nombre}`).join("\n");
+  const eleccion = prompt(`Selecciona la playlist:\n\n${opciones}`);
 
   if (eleccion && playlists[eleccion - 1]) {
     const playlistId = playlists[eleccion - 1].id;
-
-    try {
-      // 3. Llamada al endpoint add-video de tu backend
-      await fetch(`${PLAYLIST_API}/add-video`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playlistId, videoId }),
-      });
-      alert("Video vinculado a la colección correctamente.");
-    } catch (err) {
-      alert("Error al vincular el video.");
-    }
+    await fetch(`${PLAYLIST_API}/add-video`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playlistId, videoId }),
+    });
+    alert("Vinculado correctamente.");
   }
 }

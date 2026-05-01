@@ -13,21 +13,26 @@ app.use(cors());
 app.use(express.json());
 
 // 1. Servir archivos estáticos
-// Esto buscará automáticamente el 'index.html' cuando entres a http://localhost:3000
+// Al estar en backend/src/, subimos un nivel para encontrar backend/frontend/
+// Ahora esto funcionará dentro de Docker porque el frontend se copiará al hacer el build.
 const frontendPath = path.join(__dirname, "../frontend");
 app.use(express.static(frontendPath));
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 // --- RUTAS DE LA API ---
 app.get("/health", (req, res) => {
-  res.json({ status: "OK", message: "Servidor Video Cloud Hub funcionando" });
+  res.json({
+    status: "OK",
+    message: "Servidor Video Cloud Hub funcionando con Frontend integrado",
+  });
 });
 
 app.use("/api/videos", videoRoutes);
 app.use("/api/playlists", playlistRoutes);
 
-// 2. Manejador de errores para rutas no encontradas (en lugar del asterisco problemático)
+// 2. Manejador de rutas (SPA Friendly)
+// Si el usuario refresca la página o entra a una ruta que no es de la API, servimos el index.html
 app.use((req, res, next) => {
-  // Si no es una ruta de la API, intentamos servir el index.html
   if (!req.url.startsWith("/api")) {
     res.sendFile(path.join(frontendPath, "index.html"));
   } else {
@@ -38,4 +43,5 @@ app.use((req, res, next) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Servidor listo en http://localhost:${PORT}`);
+  console.log(`📂 Sirviendo frontend desde: ${frontendPath}`);
 });

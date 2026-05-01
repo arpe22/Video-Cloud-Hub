@@ -1,30 +1,35 @@
 const express = require("express");
 const router = express.Router();
-const {
-  getAllVideos,
-  createVideo,
-  updateVideo,
-  deleteVideo,
-} = require("../controllers/videoController");
+const upload = require("../config/multer");
+const videoController = require("../controllers/videoController");
 const CheckpointService = require("../services/checkpointService");
 
-// Rutas de Catálogo
-router.get("/", getAllVideos);
-router.post("/", createVideo);
-router.put("/:id", updateVideo);
-router.delete("/:id", deleteVideo);
+// --- RUTAS DE CATÁLOGO ---
+// Usamos el objeto videoController para todas las rutas
+router.get("/", videoController.getAllVideos);
+router.post("/", upload.single("video"), videoController.createVideo);
+router.put("/:id", videoController.updateVideo);
+router.delete("/:id", videoController.deleteVideo);
 
-// Ruta de Checkpoints (Estado en Redis)
+// --- RUTAS DE CHECKPOINTS (Estado en Redis) ---
 router.post("/checkpoint", async (req, res) => {
-  const { userId, videoId, timestamp } = req.body;
-  await CheckpointService.saveCheckpoint(userId, videoId, timestamp);
-  res.sendStatus(200);
+  try {
+    const { userId, videoId, timestamp } = req.body;
+    await CheckpointService.saveCheckpoint(userId, videoId, timestamp);
+    res.sendStatus(200);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 router.get("/checkpoint/:userId/:videoId", async (req, res) => {
-  const { userId, videoId } = req.params;
-  const timestamp = await CheckpointService.getCheckpoint(userId, videoId);
-  res.json({ timestamp });
+  try {
+    const { userId, videoId } = req.params;
+    const timestamp = await CheckpointService.getCheckpoint(userId, videoId);
+    res.json({ timestamp });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 module.exports = router;
